@@ -190,3 +190,59 @@ html,body{overflow-x:clip;max-width:100%}
   .twoCol{grid-template-columns:1fr}
   .liveActions>button{font-size:13px}
 }
+
+/* ===== Live Tables mobile polish ===== */
+.liveSummary{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:-8px 0 16px;flex-wrap:wrap}
+.liveCardHead{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0}
+.liveCardHead>b{font-size:17px;min-width:0;overflow-wrap:anywhere}
+.liveCardHead .badge{flex:0 0 auto;white-space:nowrap}
+.liveMeta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;line-height:1.45}
+.liveTotal{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:8px;padding-top:10px;border-top:1px solid #edf2ed;font-size:15px}
+.liveTotal b{font-size:22px;font-weight:900;white-space:nowrap}
+.liveCanteenSummary{margin-top:10px;padding:9px 11px;border-radius:10px;background:#f0f7f1;color:#4b5f50;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.liveFreeText{margin:14px 0;line-height:1.5}
+.pendingBillBox{border:2px solid #16a34a;border-radius:14px;padding:14px;margin-top:12px;background:#fbfffc;min-width:0}
+.pendingBillHead{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}
+.pendingBillHead .badge{flex:0 0 auto;white-space:nowrap}
+.payAccountRow{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
+.payAccountRow>span{font-size:18px;font-weight:800;word-break:break-all;min-width:0}
+.confirmActions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:640px){
+  .liveSummary{flex-direction:column;align-items:flex-start;gap:3px;margin:-6px 0 14px;font-size:14px;line-height:1.45}
+  .liveGrid{grid-template-columns:minmax(0,1fr)!important;gap:12px}
+  .liveCard{width:100%;padding:16px!important;border-radius:18px;overflow:hidden}
+  .liveCardHead{align-items:flex-start}
+  .liveCardHead>b{font-size:18px;line-height:1.3;padding-top:2px}
+  .liveCardHead .badge{font-size:11px;padding:5px 9px;margin-top:1px}
+  .liveTimer{font-size:clamp(36px,11vw,44px);line-height:1.05;margin:16px 0 8px;white-space:nowrap}
+  .liveMeta{flex-direction:column;gap:2px;font-size:14px}
+  .liveTotal{margin-top:12px;padding-top:12px}
+  .liveTotal b{font-size:24px}
+  .liveCanteenSummary{font-size:13.5px}
+  /* every live action: own full-width row, label never wraps */
+  .liveCard .liveActions{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:16px}
+  .liveCard .liveActions>button,.liveCard .liveActions>a,.liveCard .liveActions>a>button{width:100%;min-width:0;min-height:54px;padding:12px 10px;font-size:15px;line-height:1.2;white-space:nowrap}
+  .liveCard .liveActions>button:last-child{grid-column:auto;order:-1;min-height:56px;font-size:16px}
+  .liveStartBtn{min-height:54px;font-size:15px;white-space:nowrap}
+  /* pending bill inside the card: no double-crush, actions stacked */
+  .pendingBillBox{margin:14px -4px -4px;padding:14px 12px;border-radius:14px}
+  .pendingBillHead{align-items:flex-start}
+  .pendingBillHead>b{line-height:1.35;padding-top:2px}
+  .pendingBillHead .badge{font-size:11px;padding:5px 9px}
+  .pendingBillBox .billTable td{padding:9px 2px;vertical-align:top}
+  .pendingBillBox .billTable td:first-child{overflow-wrap:anywhere}
+  .pendingBillBox .billTable td:last-child{padding-left:12px;white-space:nowrap}
+  .pendingBillBox .billActions{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+  .pendingBillBox .billActions>button{width:100%;min-width:0;min-height:54px;padding:12px 10px;font-size:15px;line-height:1.2;white-space:nowrap}
+  .payAccountRow{align-items:flex-start;flex-direction:column;gap:8px}
+  .payAccountRow>span{font-size:17px;line-height:1.35}
+  .payAccountRow button{width:100%;min-height:48px}
+  .confirmActions{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+  .confirmActions>button{width:100%;min-height:54px;white-space:nowrap;font-size:15px}
+  .confirmActions>button:last-child{order:-1;min-height:56px;font-size:16px}
+}
+@media(max-width:360px){
+  .liveCard{padding:14px!important}
+  .liveCard .liveActions>button,.liveCard .liveActions>a>button,.pendingBillBox .billActions>button{font-size:14px;padding-left:6px;padding-right:6px}
+  .liveCard .liveActions>button:last-child{font-size:15px}
+}

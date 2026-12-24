@@ -71,8 +71,8 @@ export function PayDetails({ club }) {
     <b>💳 Transfer kar dein</b>
     {club.payBank && <div style={{ marginTop: 6 }}>{club.payBank}</div>}
     {club.payAccountTitle && <div>Account title: <b>{club.payAccountTitle}</b></div>}
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-      <span style={{ fontSize: 18, fontWeight: 800, wordBreak: 'break-all' }}>{club.payAccountNumber}</span>
+    <div className="payAccountRow">
+      <span>{club.payAccountNumber}</span>
       <button type="button" className="ghost small" onClick={() => navigator.clipboard?.writeText(club.payAccountNumber)}>Copy</button>
     </div>
     {club.payNote && <div className="muted" style={{ fontSize: 13 }}>{club.payNote}</div>}
@@ -156,8 +156,8 @@ export function BillBox({ d, act, bill }) {
   const [showKhata, setShowKhata] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   if (!bill) return null;
-  return <div style={{ border: '2px solid #16a34a', borderRadius: 14, padding: 14, marginTop: 12, background: '#fbfffc' }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between' }}><b>🧾 Bill ban gaya</b><span className="badge live">Payment pending</span></div>
+  return <div className="pendingBillBox">
+    <div className="pendingBillHead"><b>🧾 Bill ban gaya</b><span className="badge live">Payment pending</span></div>
     <p className="muted" style={{ margin: '6px 0' }}>{bill.player} ko bhi yehi bill uske phone par live dikh raha hai.</p>
     <BillBreakdown bill={bill} />
     <div style={{ margin: '10px 0' }}><PayDetails club={d.club} /></div>
@@ -241,7 +241,7 @@ export function RunningControls({ d, act, t, big, extra }) {
         <h3 style={{ marginTop: 0 }}>🧾 {t.name} ka bill bana dein?</h3>
         <p className="muted">{s.player} · ab tak table {rs(s.amount)}{canteenTotal ? ` + canteen ${rs(canteenTotal)}` : ''} = <b>{rs(s.amount + canteenTotal)}</b>{s.paused ? ' · ⏸ Paused hai' : ''}</p>
         <p className="muted" style={{ fontSize: 13 }}>Galti se press ho gaya? Cancel karo, ya Pause kar do. Bill ban bhi gaya to Undo / Resume game ka option milega.</p>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="confirmActions">
           <button className="ghost" style={{ flex: 1 }} onClick={() => setConfirmEnd(false)}>Cancel</button>
           {!s.paused && <button className="ghost" style={{ flex: 1 }} onClick={async () => { await act({ action: 'pause', sessionId: s.id }); setConfirmEnd(false); }}>⏸ Pause instead</button>}
           <button style={{ flex: 2 }} onClick={async () => { setConfirmEnd(false); await act({ action: 'endBill', sessionId: s.id }); }}>Yes, End / Make Bill</button>
@@ -259,20 +259,20 @@ export function LiveTableCard({ d, act, t, now }) {
   const s = t.session;
   const canteenTotal = s ? (s.canteen || []).reduce((a, c) => a + c.price * c.qty, 0) : 0;
   return <div className="card liveCard">
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <b style={{ fontSize: 17 }}>{t.name}</b>
+    <div className="liveCardHead">
+      <b>{t.name}</b>
       <span className={'badge' + (s ? (s.paused ? ' paused' : ' live') : t.pendingBill ? ' paused' : ' grey')}>{statusBadge(t)}</span>
     </div>
     {s ? <>
       <div className="liveTimer">{clock(s, now)}</div>
-      <div className="muted" style={{ fontSize: 14 }}>{s.player} · Table {rs(s.amount)}{canteenTotal ? ` + Canteen ${rs(canteenTotal)}` : ''}</div>
-      <div style={{ fontSize: 20, fontWeight: 900, marginTop: 2 }}>Total {rs(s.amount + canteenTotal)}</div>
-      {s.canteen?.length > 0 && <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>🍵 {s.canteen.map(c => `${c.name} ×${c.qty}`).join(' · ')}</div>}
+      <div className="muted liveMeta"><span>👤 {s.player}</span><span>Table {rs(s.amount)}{canteenTotal ? ` + Canteen ${rs(canteenTotal)}` : ''}</span></div>
+      <div className="liveTotal"><span>Running total</span><b>{rs(s.amount + canteenTotal)}</b></div>
+      {s.canteen?.length > 0 && <div className="liveCanteenSummary">🍵 {s.canteen.map(c => `${c.name} ×${c.qty}`).join(' · ')}</div>}
       <RunningControls d={d} act={act} t={t} extra={<CanteenAddButton d={d} act={act} session={s} />} />
     </> : t.pendingBill ? <BillBox d={d} act={act} bill={t.pendingBill} />
       : <>
-        <p className="muted" style={{ margin: '14px 0' }}>Table free hai — player QR scan kare, ya yahan se start karo.</p>
-        <button style={{ width: '100%' }} onClick={() => act({ action: 'start', tableId: t.id, player: 'Player' })}>▶ Start game</button>
+        <p className="muted liveFreeText">Table free hai — player QR scan kare, ya yahan se start karo.</p>
+        <button className="liveStartBtn" style={{ width: '100%' }} onClick={() => act({ action: 'start', tableId: t.id, player: 'Player' })}>▶ Start game</button>
       </>}
   </div>;
 }
