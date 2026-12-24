@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import QRCode from 'qrcode';
 
 export function useClub(poll = 5000) {
   const [d, setD] = useState(null);
@@ -207,3 +208,57 @@ export function RunningControls({ d, act, t, big }) {
   </>;
 }
 export const statusBadge = t => t.session ? (t.session.paused ? '⏸ PAUSED' : '● LIVE') : t.pendingBill ? '🧾 Bill pending' : 'Free';
+
+// Per-table QR: download print-ready PNG poster + print sheet (club + table name on both).
+export function QrActions({ d, t, small }) {
+  const [busy, setBusy] = useState('');
+  const url = () => `${location.origin}/t/${d.club.slug}/${t.id}`;
+  const fileBase = () => `${d.club.shopName}-${t.name}-QR`.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '');
+  async function posterPng() {
+    const qrUrl = await QRCode.toDataURL(url(), { width: 900, margin: 2, color: { dark: '#111827', light: '#ffffff' } });
+    const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = qrUrl; });
+    const c = document.createElement('canvas'); c.width = 1200; c.height = 1520;
+    const x = c.getContext('2d');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, 1200, 1520);
+    x.fillStyle = '#16a34a'; x.fillRect(0, 0, 1200, 300);
+    x.fillStyle = '#ffffff'; x.textAlign = 'center';
+    x.font = '800 64px Arial'; x.fillText('🎱 ' + d.club.shopName, 600, 130, 1080);
+    x.font = '700 44px Arial'; x.fillText(t.name, 600, 215, 1080);
+    x.strokeStyle = '#16a34a'; x.lineWidth = 6; x.strokeRect(140, 360, 920, 920);
+    x.drawImage(img, 160, 380, 880, 880);
+    x.fillStyle = '#14261a'; x.font = '800 52px Arial';
+    x.fillText('Scan karo · Start game', 600, 1370, 1080);
+    x.fillStyle = '#66796b'; x.font = '400 32px Arial';
+    x.fillText('Timer auto chalega — bill yahin phone par aayega', 600, 1430, 1080);
+    x.font = '400 26px Arial'; x.fillText(url(), 600, 1480, 1080);
+    return c.toDataURL('image/png');
+  }
+  async function download() {
+    setBusy('png');
+    try {
+      const a = document.createElement('a');
+      a.href = await posterPng(); a.download = fileBase() + '.png'; a.click();
+    } catch { alert('QR download nahi ho saka, dobara try karo'); }
+    setBusy('');
+  }
+  async function print() {
+    setBusy('print');
+    try {
+      const png = await posterPng();
+      const w = window.open('', '_blank');
+      if (!w) { alert('Popup block ho gaya — browser mein popups allow karo, ya PNG download karke print karo'); setBusy(''); return; }
+      w.document.write(`<!doctype html><html><head><title>${d.club.shopName} — ${t.name} QR</title>
+        <style>@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;text-align:center;margin:0}
+        img{width:170mm;max-width:100%}p{color:#66796b}</style></head><body>
+        <img src="${png}" alt="${t.name} QR" />
+        <p>${d.club.shopName} · ${t.name} · ${url()}</p>
+        <script>window.onload=()=>{window.print();}<\/script></body></html>`);
+      w.document.close();
+    } catch { alert('Print sheet nahi ban saka, PNG download karke print karo'); }
+    setBusy('');
+  }
+  return <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+    <button type="button" className={'ghost' + (small ? ' small' : '')} style={{ flex: 1 }} disabled={!!busy} onClick={download}>{busy === 'png' ? '⏳ Ban raha hai…' : '⬇ Download QR PNG'}</button>
+    <button type="button" className={'ghost' + (small ? ' small' : '')} style={{ flex: 1 }} disabled={!!busy} onClick={print}>{busy === 'print' ? '⏳ Ban raha hai…' : '🖨 Print QR'}</button>
+  </div>;
+}

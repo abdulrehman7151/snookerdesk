@@ -1,7 +1,7 @@
 'use client';
 import { use, useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Shell, useClub, fmt, rs, BillBox, clock, useNow, CanteenQuickAdd, RunningControls, statusBadge } from '../../shell';
+import { Shell, useClub, fmt, rs, BillBox, clock, useNow, CanteenQuickAdd, RunningControls, statusBadge, QrActions } from '../../shell';
 export default function TableDetail({ params }) {
   const { id } = use(params);
   const { d, act } = useClub();
@@ -36,6 +36,7 @@ export default function TableDetail({ params }) {
         {qr && <img src={qr} alt="QR" width="230" style={{ border: '1px solid #e2ebe3', borderRadius: 14, padding: 8 }} />}
         <p className="muted">Print karke {t.name} par lagao.<br />Player scan → Start game → timer auto.</p>
         <p style={{ fontSize: 13, wordBreak: 'break-all' }}>/t/{d.club.slug}/{t.id}</p>
+        <QrActions d={d} t={t} />
       </div>
     </div>}
   </Shell>;

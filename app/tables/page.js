@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Shell, useClub, fmt, rs, BillBox, clock, useNow, CanteenQuickAdd, RunningControls, statusBadge } from '../shell';
+import { Shell, useClub, fmt, rs, BillBox, clock, useNow, CanteenQuickAdd, RunningControls, statusBadge, QrActions } from '../shell';
 export default function Tables() {
   const { d, act } = useClub();
   const [f, setF] = useState({ name: '', ratePerHour: '' });
@@ -20,6 +20,7 @@ export default function Tables() {
         <p className="muted">Rs {t.ratePerHour || d.club.ratePerHour}/hour</p>
         {t.session && <><div className="big">{clock(t.session, now)}</div><p>{t.session.player} · <b>{rs(t.session.amount)}</b>{t.session.canteen.length ? ` + canteen ${rs(t.session.canteen.reduce((a,c)=>a+c.price*c.qty,0))}` : ''}</p><CanteenQuickAdd d={d} act={act} session={t.session} /><RunningControls d={d} act={act} t={t} /></>}
         {t.pendingBill && <BillBox d={d} act={act} bill={t.pendingBill} />}
+        <QrActions d={d} t={t} small />
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <a href={`/tables/${t.id}`}><button className="ghost small">Open / QR</button></a>
           {!t.session && !t.pendingBill && <button className="small" onClick={() => act({ action: 'start', tableId: t.id, player: 'Player' })}>▶ Start</button>}

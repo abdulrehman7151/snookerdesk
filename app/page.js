@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Shell, Stat, fmt, rs, BillBox, clock, useNow, CanteenQuickAdd, RunningControls, statusBadge } from './shell';
+import { Shell, Stat, fmt, rs, BillBox, clock, useNow, CanteenQuickAdd, RunningControls, statusBadge, QrActions } from './shell';
 
 export default function Home() {
   const [d, setD] = useState(undefined);
@@ -45,6 +45,7 @@ export default function Home() {
           : t.pendingBill ? <BillBox d={d} act={act} bill={t.pendingBill} />
           : <><p className="muted">Rs {t.ratePerHour || d.club.ratePerHour}/hour · QR ready</p>
             <button className="ghost" style={{ width: '100%' }} onClick={() => act({ action: 'start', tableId: t.id, player: 'Player' })}>▶ Start game</button></>}
+        <QrActions d={d} t={t} small />
         <a href={`/tables/${t.id}`} style={{ display: 'inline-block', marginTop: 10, fontSize: 13 }}>Table page / QR →</a>
       </div>)}
     </div>
