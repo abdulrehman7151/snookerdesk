@@ -17,20 +17,37 @@ const NAV = [['/', '🏠', 'Home'], ['/live', '🎱', 'Live'], ['/tables', '🛠
 const FULL = { '/': '🏠 Overview', '/live': '🎱 Live Tables', '/tables': '🛠 Tables Setup', '/bills': '🧾 Bills', '/canteen': '🍵 Canteen', '/members': '📒 Members / Khata', '/analytics': '📊 Analytics', '/settings': '⚙️ Settings' };
 export function Shell({ d, title, children }) {
   const path = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Close drawer on route change, Escape, and lock body scroll while open (mobile).
+  useEffect(() => { setMenuOpen(false); }, [path]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = e => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  }, [menuOpen]);
   if (!d) return <div className="wrap">Loading…</div>;
+  const logout = async e => { e.preventDefault(); await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }); location.href = '/login'; };
   return <div className="layout">
-    <aside className="side">
-      <div style={{ padding: '4px 14px 16px' }}><div style={{ fontSize: 20, fontWeight: 900 }}>🎱 SnookerDesk</div>
+    {menuOpen && <div className="drawerOverlay" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+    <aside className={'side' + (menuOpen ? ' open' : '')} aria-label="Main navigation">
+      <div style={{ padding: '4px 14px 16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <div style={{ fontSize: 20, fontWeight: 900 }}>🎱 SnookerDesk</div>
+          <button type="button" className="ghost small drawerClose" aria-label="Close menu" onClick={() => setMenuOpen(false)}>✕</button>
+        </div>
         <div className="muted" style={{ fontSize: 13 }}>{d.club.shopName} · {d.club.city}</div></div>
-      {NAV.map(([href]) => <a key={href} href={href} className={path === href || (href !== '/' && path.startsWith(href)) ? 'on' : ''}>{FULL[href]}</a>)}
+      {NAV.map(([href]) => <a key={href} href={href} onClick={() => setMenuOpen(false)} className={path === href || (href !== '/' && path.startsWith(href)) ? 'on' : ''}>{FULL[href]}</a>)}
       <div style={{ flex: 1 }} />
-      <a href="#" onClick={async e => { e.preventDefault(); await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }); location.href = '/login'; }}>↩ Logout</a>
+      <a href="#" onClick={logout}>↩ Logout</a>
     </aside>
     <main className="main">
-      <div className="mobileTop"><b>🎱 SnookerDesk</b><span className="muted">{d.club.shopName}</span>
-        <a href="#" aria-label="Logout" onClick={async e => { e.preventDefault(); await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }); location.href = '/login'; }}>Logout</a></div>
+      <div className="mobileTop">
+        <button type="button" className="ghost hamburger" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>☰</button>
+        <b>🎱 SnookerDesk</b><span className="muted">{d.club.shopName}</span></div>
       <h1 className="pageTitle">{title}</h1>{children}</main>
-    <nav className="bottomNav">{NAV.map(([href, icon, label]) => <a key={href} href={href} className={path === href || (href !== '/' && path.startsWith(href)) ? 'on' : ''}><span>{icon}</span>{label}</a>)}</nav>
   </div>;
 }
 export function Stat({ label, value, sub }) {
