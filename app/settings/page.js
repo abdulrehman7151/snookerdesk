@@ -7,7 +7,7 @@ export default function Settings() {
   useEffect(() => { if (d && !f) setF({ ownerName: d.club.ownerName, phone: d.club.phone || '', shopName: d.club.shopName, city: d.club.city, address: d.club.address || '', ratePerHour: d.club.ratePerHour, payBank: d.club.payBank || '', payAccountTitle: d.club.payAccountTitle || '', payAccountNumber: d.club.payAccountNumber || '', payNote: d.club.payNote || '' }); }, [d]);
   const set = k => e => setF({ ...f, [k]: e.target.value });
   return <Shell d={d} title="⚙️ Settings">
-    {f && <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(320px,100%),1fr))' }}>
+    {f && <div className="grid settingsGrid">
       <div className="card"><h3 style={{ marginTop: 0 }}>Club details</h3>
         <label>Club / shop name</label><input value={f.shopName} onChange={set('shopName')} />
         <label>City</label><input value={f.city} onChange={set('city')} />

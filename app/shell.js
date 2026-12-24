@@ -32,7 +32,7 @@ export function Shell({ d, title, children }) {
   const logout = async e => { e.preventDefault(); await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }); location.href = '/login'; };
   return <div className="layout">
     {menuOpen && <div className="drawerOverlay" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
-    <aside className={'side' + (menuOpen ? ' open' : '')} aria-label="Main navigation">
+    <aside id="sideNav" className={'side' + (menuOpen ? ' open' : '')} aria-label="Main navigation" aria-hidden={undefined}>
       <div style={{ padding: '4px 14px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <div style={{ fontSize: 20, fontWeight: 900 }}>🎱 SnookerDesk</div>
@@ -45,13 +45,13 @@ export function Shell({ d, title, children }) {
     </aside>
     <main className="main">
       <div className="mobileTop">
-        <button type="button" className="ghost hamburger" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>☰</button>
+        <button type="button" className="ghost hamburger" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="sideNav" onClick={() => setMenuOpen(true)}>☰</button>
         <b>🎱 SnookerDesk</b><span className="muted">{d.club.shopName}</span></div>
       <h1 className="pageTitle">{title}</h1>{children}</main>
   </div>;
 }
 export function Stat({ label, value, sub }) {
-  return <div className="card"><div className="muted" style={{ fontSize: 13, fontWeight: 600 }}>{label}</div><div className="big">{value}</div>{sub && <div className="muted" style={{ fontSize: 13 }}>{sub}</div>}</div>;
+  return <div className="card statCard"><div className="muted" style={{ fontSize: 13, fontWeight: 600 }}>{label}</div><div className="big">{value}</div>{sub && <div className="muted" style={{ fontSize: 13 }}>{sub}</div>}</div>;
 }
 
 export function useNow(ms = 1000) {
@@ -80,7 +80,7 @@ export function PayDetails({ club }) {
 }
 
 export function BillBreakdown({ bill }) {
-  return <table><tbody>
+  return <table className="billTable"><tbody>
     <tr><td>🎱 {bill.table} · {bill.minutes} min</td><td style={{ textAlign: 'right' }}>{rs(bill.tableAmount)}</td></tr>
     {(bill.canteen || []).map((c, i) => <tr key={i}><td>🍵 {c.name} ×{c.qty}</td><td style={{ textAlign: 'right' }}>{rs(c.price * c.qty)}</td></tr>)}
     {bill.discount > 0 && <tr><td>🏷️ Discount</td><td style={{ textAlign: 'right', color: '#15803d' }}>−{rs(bill.discount)}</td></tr>}
@@ -161,11 +161,11 @@ export function BillBox({ d, act, bill }) {
     <p className="muted" style={{ margin: '6px 0' }}>{bill.player} ko bhi yehi bill uske phone par live dikh raha hai.</p>
     <BillBreakdown bill={bill} />
     <div style={{ margin: '10px 0' }}><PayDetails club={d.club} /></div>
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+    <div className="billActions">
       <button style={{ flex: 1 }} onClick={() => act({ action: 'settleBill', billId: bill.id, pay: 'cash' })}>✅ Cash received</button>
       <button className="ghost" style={{ flex: 1 }} onClick={() => setShowKhata(!showKhata)}>📒 Khate mein daal do</button>
     </div>
-    <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+    <div className="billActions" style={{ marginTop: 8 }}>
       <button className="ghost" style={{ flex: 1 }} onClick={() => setShowEdit(!showEdit)}>✏️ Edit bill</button>
       <button className="ghost" style={{ flex: 1 }} onClick={() => confirm('Bill galti se ban gaya? Game dobara running ho jayega, bill delete ho jayega.') && act({ action: 'undoBill', billId: bill.id })}>↩ Undo — Resume game</button>
     </div>
@@ -325,7 +325,7 @@ export function QrActions({ d, t, small }) {
     } catch { alert('Print sheet nahi ban saka, PNG download karke print karo'); }
     setBusy('');
   }
-  return <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+  return <div className="qrActions">
     <button type="button" className={'ghost' + (small ? ' small' : '')} style={{ flex: 1 }} disabled={!!busy} onClick={download}>{busy === 'png' ? '⏳ Ban raha hai…' : '⬇ Download QR PNG'}</button>
     <button type="button" className={'ghost' + (small ? ' small' : '')} style={{ flex: 1 }} disabled={!!busy} onClick={print}>{busy === 'print' ? '⏳ Ban raha hai…' : '🖨 Print QR'}</button>
   </div>;

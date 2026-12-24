@@ -21,7 +21,7 @@ function SetupCard({ d, act, t }) {
       <div><label>Rate / hour (Rs)</label>
         <input type="number" value={rate} style={{ marginBottom: 0 }} onChange={e => setEdit({ name, ratePerHour: e.target.value })} /></div>
     </div>
-    <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+    <div className="setupActions">
       <button className="ghost" style={{ flex: 1 }} disabled={!edit}
         onClick={async () => { if (await act({ action: 'editTable', tableId: t.id, name, ratePerHour: rate })) setEdit(null); }}>
         {edit ? '💾 Save changes' : 'Saved ✓'}</button>
