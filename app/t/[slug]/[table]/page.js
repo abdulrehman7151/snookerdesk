@@ -22,7 +22,7 @@ export default function TablePage({ params }) {
     <div className="card" style={{ textAlign: 'center', marginTop: 40 }}>
       <div style={{ fontSize: 54 }}>🎱</div>
       <h1 style={{ margin: '6px 0' }}>{d.club.shopName}</h1>
-      <p className="muted">{t.name} · Rs {d.club.ratePerHour}/hour</p>
+      <p className="muted">{t.name} · Rs {t.ratePerHour || d.club.ratePerHour}/hour</p>
       {t.session ? <>
         <span className="badge live">● GAME LIVE</span>
         <div className="big" style={{ margin: '14px 0' }}>{Math.floor(t.session.elapsedMin / 60)}h {t.session.elapsedMin % 60}m</div>

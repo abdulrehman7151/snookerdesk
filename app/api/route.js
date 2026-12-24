@@ -12,8 +12,8 @@ function makeClub(state, d) {
   const club = {
     id: id(), slug: d.shopName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + id().slice(0, 4),
     ownerName: d.ownerName, phone: d.phone, email: d.email.toLowerCase(), password: hash(d.password),
-    shopName: d.shopName, city: d.city, address: d.address || '', ratePerHour: +d.ratePerHour || 300,
-    tables: Array.from({ length: Math.min(20, Math.max(1, +d.tableCount || 4)) }, (_, i) => ({ id: 't' + (i + 1), name: 'Table ' + (i + 1) })),
+    shopName: d.shopName, city: d.city, address: d.address || '', ratePerHour: 300,
+    tables: Array.from({ length: 4 }, (_, i) => ({ id: 't' + (i + 1), name: 'Table ' + (i + 1), ratePerHour: 300 })),
     createdAt: Date.now(),
   };
   state.clubs.push(club);
@@ -58,7 +58,7 @@ export async function POST(req) {
   }
   if (d.action === 'demo') {
     let club = state.clubs.find(c => c.email === 'demo@snooker.club');
-    if (!club) club = makeClub(state, { ownerName: 'Demo Owner', phone: '0300-0000000', email: 'demo@snooker.club', password: 'demo1234', shopName: 'Demo Snooker Club', city: 'Pakistan', tableCount: 6, ratePerHour: 300 });
+    if (!club) club = makeClub(state, { ownerName: 'Demo Owner', phone: '0300-0000000', email: 'demo@snooker.club', password: 'demo1234', shopName: 'Demo Snooker Club', city: 'Pakistan',  });
     const res = json(clubView(state, club));
     res.cookies.set('club', sign(club.id), { httpOnly: true, path: '/', maxAge: 2592000 });
     return done(res);
@@ -88,7 +88,7 @@ export async function POST(req) {
     if (!s) return json({ error: 'Session not found' }, 404);
     s.endedAt = Date.now();
     const mins = Math.max(1, Math.round((s.endedAt - s.startedAt) / 60000));
-    const tableAmount = Math.round((mins / 60) * club.ratePerHour);
+    const tbl = club.tables.find(t => t.id === s.tableId); const tableAmount = Math.round((mins / 60) * (tbl?.ratePerHour || club.ratePerHour));
     const canteenTotal = s.canteen.reduce((a, c) => a + c.price * c.qty, 0);
     const bill = { id: id(), clubId: club.id, table: club.tables.find(t => t.id === s.tableId)?.name, player: s.player, minutes: mins, tableAmount, canteen: s.canteen, canteenTotal, total: tableAmount + canteenTotal, endedAt: s.endedAt, paid: d.pay !== 'khata', memberId: d.memberId || null };
     state.bills.push(bill);
@@ -97,8 +97,13 @@ export async function POST(req) {
   if (d.action === 'addMember') state.members.push({ id: id(), clubId: club.id, name: d.name, phone: d.phone || '', balance: 0 });
   if (d.action === 'payKhata') { const m = state.members.find(m => m.id === d.memberId && m.clubId === club.id); if (m) m.balance = Math.max(0, m.balance - (+d.amount || 0)); }
   if (d.action === 'addItem') state.items.push({ id: id(), clubId: club.id, name: d.name, price: +d.price || 0 });
-  if (d.action === 'addTable') club.tables.push({ id: 't' + id().slice(0, 4), name: 'Table ' + (club.tables.length + 1) });
-  if (d.action === 'rate') club.ratePerHour = +d.ratePerHour || club.ratePerHour;
+  if (d.action === 'updateSettings') { ['ownerName','phone','shopName','city','address'].forEach(k=>{ if(d[k]!==undefined) club[k]=d[k]; }); if(d.ratePerHour) club.ratePerHour=+d.ratePerHour; }
+  if (d.action === 'addTable') club.tables.push({ id: 't' + id().slice(0, 4), name: d.name || ('Table ' + (club.tables.length + 1)), ratePerHour: +d.ratePerHour || club.ratePerHour });
+  if (d.action === 'editTable') { const t=club.tables.find(t=>t.id===d.tableId); if(t){ if(d.name) t.name=d.name; if(d.ratePerHour) t.ratePerHour=+d.ratePerHour; } }
+  if (d.action === 'deleteTable') { if(state.sessions.some(s=>s.clubId===club.id&&s.tableId===d.tableId&&!s.endedAt)) return json({error:'Table live hai, pehle game end karo'},400); club.tables=club.tables.filter(t=>t.id!==d.tableId); }
+  if (d.action === 'editItem') { const i=state.items.find(i=>i.id===d.itemId&&i.clubId===club.id); if(i){ if(d.name)i.name=d.name; if(d.price!==undefined)i.price=+d.price; } }
+  if (d.action === 'deleteItem') state.items=state.items.filter(i=>!(i.id===d.itemId&&i.clubId===club.id));
+  if (d.action === 'deleteMember') state.members=state.members.filter(m=>!(m.id===d.memberId&&m.clubId===club.id));
   await persist();
   return json(clubView(state, club));
 }
