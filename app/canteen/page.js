@@ -6,7 +6,7 @@ export default function Canteen() {
   const [f, setF] = useState({ name: '', price: '' });
   return <Shell d={d} title="🍵 Canteen">
     <div className="card" style={{ marginBottom: 16 }}><h3 style={{ marginTop: 0 }}>Add item</h3>
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr auto', gap: 10, alignItems: 'end' }}>
+      <div className="addForm">
         <div><label>Item name</label><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="Chai" style={{ marginBottom: 0 }} /></div>
         <div><label>Price (Rs)</label><input type="number" value={f.price} onChange={e => setF({ ...f, price: e.target.value })} placeholder="80" style={{ marginBottom: 0 }} /></div>
         <button onClick={async () => { if (f.name && await act({ action: 'addItem', ...f })) setF({ name: '', price: '' }); }}>+ Add</button>

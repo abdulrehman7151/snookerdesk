@@ -13,7 +13,7 @@ export default function TableDetail({ params }) {
   const t = d?.tables.find(x => x.id === id);
   return <Shell d={d} title={t ? `🛠 ${t.name} — Setup` : 'Table'}>
     {d && !t && <p>Table not found. <a href="/tables">Back to Tables Setup</a></p>}
-    {t && <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))' }}>
+    {t && <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(300px,100%),1fr))' }}>
       <div className="card" style={{ textAlign: 'center' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ margin: 0 }}>Table QR</h3>

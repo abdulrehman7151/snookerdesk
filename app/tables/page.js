@@ -15,7 +15,7 @@ function SetupCard({ d, act, t }) {
       <span className={'badge' + (t.session ? (t.session.paused ? ' paused' : ' live') : t.pendingBill ? ' paused' : ' grey')}>{statusBadge(t)}</span>
     </div>
     {busy && <p className="muted" style={{ fontSize: 13 }}>Game chal raha hai — timer, bill aur canteen <a href="/live">Live Tables</a> par hai.</p>}
-    <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10, marginTop: 10 }}>
+    <div className="twoCol" style={{ marginTop: 10 }}>
       <div><label>Table name</label>
         <input value={name} style={{ marginBottom: 0 }} onChange={e => setEdit({ name: e.target.value, ratePerHour: rate })} /></div>
       <div><label>Rate / hour (Rs)</label>
@@ -39,7 +39,7 @@ export default function Tables() {
     <p className="muted" style={{ marginTop: -8 }}>Yahan tables, rates aur QR set hote hain. Game chalana, bill banana → <a href="/live">🎱 Live Tables</a></p>
     <div className="card" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0 }}>Add table</h3>
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr auto', gap: 10, alignItems: 'end' }}>
+      <div className="addForm">
         <div><label>Table name</label><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder={`Table ${(d?.tables.length || 0) + 1}`} style={{ marginBottom: 0 }} /></div>
         <div><label>Rate / hour (Rs)</label><input type="number" value={f.ratePerHour} onChange={e => setF({ ...f, ratePerHour: e.target.value })} placeholder="300" style={{ marginBottom: 0 }} /></div>
         <button onClick={async () => { if (await act({ action: 'addTable', ...f })) setF({ name: '', ratePerHour: '' }); }}>+ Add table</button>

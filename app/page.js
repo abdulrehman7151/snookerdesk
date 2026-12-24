@@ -22,7 +22,7 @@ export default function Home() {
         <a href="/signup"><button style={{ padding: '14px 26px', fontSize: 16 }}>Create my club account</button></a>
         <button className="ghost" style={{ padding: '14px 26px', fontSize: 16 }} onClick={async () => { await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'demo' }) }); location.href = '/'; }}>Try live demo</button>
       </div>
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', marginTop: 44, textAlign: 'left' }}>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(200px,100%),1fr))', marginTop: 44, textAlign: 'left' }}>
         {[['📷 QR per table', 'Scan, Start game — timer auto'], ['⏱️ Live timers', 'Sab tables ek screen par'], ['🧾 Auto bill', 'Table time + canteen ek bill'], ['📊 Analytics', 'Revenue, peak hours, khata']].map(([t, s]) =>
           <div className="card" key={t}><b>{t}</b><p className="muted" style={{ margin: '6px 0 0' }}>{s}</p></div>)}
       </div>
@@ -30,7 +30,7 @@ export default function Home() {
   </div>;
   const week = d.bills.filter(b => Date.now() - b.endedAt < 7 * 864e5 && b.paid).reduce((a, b) => a + b.total, 0);
   return <Shell d={d} title={`Assalam-o-Alaikum, ${d.club.ownerName.split(' ')[0]} 👋`}>
-    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
+    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(200px,100%),1fr))' }}>
       <Stat label="Live tables" value={`${d.stats.live} / ${d.tables.length}`} sub="abhi chal rahe hain" />
       <Stat label="Today revenue" value={rs(d.stats.todayRevenue)} sub="paid bills" />
       <Stat label="Last 7 days" value={rs(week)} />

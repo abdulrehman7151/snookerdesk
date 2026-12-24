@@ -17,7 +17,7 @@ export default function Analytics() {
   const topItems = Object.entries(items).sort((a, b) => b[1].qty - a[1].qty).slice(0, 5);
   const maxQty = Math.max(1, ...topItems.map(([, v]) => v.qty));
   return <Shell d={d} title="📊 Analytics">
-    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))' }}>
+    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))' }}>
       <Stat label="Revenue today" value={rs(sum(today.getTime()))} />
       <Stat label="Revenue 7 days" value={rs(sum(now - 7 * 864e5))} />
       <Stat label="Revenue 30 days" value={rs(sum(now - 30 * 864e5))} />
@@ -25,7 +25,7 @@ export default function Analytics() {
       <Stat label="Total games" value={d.bills.length} />
       <Stat label="Peak hour" value={d.sessions.length ? `${peak}:00` : '—'} sub="sab se zyada games start" />
     </div>
-    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', marginTop: 16 }}>
+    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(320px,100%),1fr))', marginTop: 16 }}>
       <div className="card"><h3 style={{ marginTop: 0 }}>Revenue — last 7 days</h3>
         <div className="bar">{days.map(x => <div key={x.label} style={{ height: `${Math.max(3, x.total / maxDay * 100)}%` }} title={`${x.label}: ${rs(x.total)}`} />)}</div>
         <div style={{ display: 'flex', gap: 6 }}>{days.map(x => <div key={x.label} style={{ flex: 1, textAlign: 'center' }} className="muted"><small>{x.label}<br />{x.total || ''}</small></div>)}</div></div>

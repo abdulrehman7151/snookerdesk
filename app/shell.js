@@ -13,7 +13,8 @@ export function useClub(poll = 5000) {
 export const fmt = m => `${Math.floor(m / 60)}h ${m % 60}m`;
 export const rs = n => 'Rs ' + Number(n || 0).toLocaleString();
 
-const NAV = [['/', '🏠 Overview'], ['/live', '🎱 Live Tables'], ['/tables', '🛠 Tables Setup'], ['/bills', '🧾 Bills'], ['/canteen', '🍵 Canteen'], ['/members', '📒 Members / Khata'], ['/analytics', '📊 Analytics'], ['/settings', '⚙️ Settings']];
+const NAV = [['/', '🏠', 'Home'], ['/live', '🎱', 'Live'], ['/tables', '🛠', 'Tables'], ['/bills', '🧾', 'Bills'], ['/canteen', '🍵', 'Canteen'], ['/members', '📒', 'Khata'], ['/analytics', '📊', 'Reports'], ['/settings', '⚙️', 'Settings']];
+const FULL = { '/': '🏠 Overview', '/live': '🎱 Live Tables', '/tables': '🛠 Tables Setup', '/bills': '🧾 Bills', '/canteen': '🍵 Canteen', '/members': '📒 Members / Khata', '/analytics': '📊 Analytics', '/settings': '⚙️ Settings' };
 export function Shell({ d, title, children }) {
   const path = usePathname();
   if (!d) return <div className="wrap">Loading…</div>;
@@ -21,11 +22,15 @@ export function Shell({ d, title, children }) {
     <aside className="side">
       <div style={{ padding: '4px 14px 16px' }}><div style={{ fontSize: 20, fontWeight: 900 }}>🎱 SnookerDesk</div>
         <div className="muted" style={{ fontSize: 13 }}>{d.club.shopName} · {d.club.city}</div></div>
-      {NAV.map(([href, label]) => <a key={href} href={href} className={path === href || (href !== '/' && path.startsWith(href)) ? 'on' : ''}>{label}</a>)}
+      {NAV.map(([href]) => <a key={href} href={href} className={path === href || (href !== '/' && path.startsWith(href)) ? 'on' : ''}>{FULL[href]}</a>)}
       <div style={{ flex: 1 }} />
       <a href="#" onClick={async e => { e.preventDefault(); await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }); location.href = '/login'; }}>↩ Logout</a>
     </aside>
-    <main className="main"><h1 style={{ margin: '0 0 20px', fontSize: 28 }}>{title}</h1>{children}</main>
+    <main className="main">
+      <div className="mobileTop"><b>🎱 SnookerDesk</b><span className="muted">{d.club.shopName}</span>
+        <a href="#" aria-label="Logout" onClick={async e => { e.preventDefault(); await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }); location.href = '/login'; }}>Logout</a></div>
+      <h1 className="pageTitle">{title}</h1>{children}</main>
+    <nav className="bottomNav">{NAV.map(([href, icon, label]) => <a key={href} href={href} className={path === href || (href !== '/' && path.startsWith(href)) ? 'on' : ''}><span>{icon}</span>{label}</a>)}</nav>
   </div>;
 }
 export function Stat({ label, value, sub }) {
@@ -86,14 +91,14 @@ export function BillEdit({ d, act, bill, onDone }) {
   return <div style={{ border: '1px dashed #16a34a', borderRadius: 12, padding: 14, marginTop: 12, background: '#fff' }}>
     <b>✏️ Bill edit karo</b>
     <span className="muted" style={{ fontSize: 13 }}> — {bill.status === 'pending' ? 'player ko updated bill live dikhega.' : bill.status === 'khata' ? 'khata balance bhi naye total ke hisaab se adjust ho jayega.' : 'paid bill ka record update ho jayega.'}</span>
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10 }}>
+    <div className="twoCol" style={{ marginTop: 10 }}>
       <div><label>Table time (minutes)</label>
         <input type="number" min="0" value={minutes} onChange={e => { setMinutes(e.target.value); setTableAmount(Math.round(((+e.target.value || 0) / 60) * rate)); }} /></div>
       <div><label>Table amount (Rs) · rate {rs(rate)}/hr</label>
         <input type="number" min="0" value={tableAmount} onChange={e => setTableAmount(e.target.value)} /></div>
     </div>
     <label>🍵 Canteen items</label>
-    {lines.map((c, i) => <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
+    {lines.map((c, i) => <div key={i} className="billEditLine">
       <span style={{ flex: 2, fontSize: 14 }}>{c.name}</span>
       <input type="number" min="0" value={c.price} title="Price" style={{ flex: 1, margin: 0 }} onChange={e => setLine(i, { price: +e.target.value || 0 })} />
       <button type="button" className="ghost small" onClick={() => setLine(i, { qty: Math.max(0, (+c.qty || 0) - 1) })}>−</button>
@@ -110,7 +115,7 @@ export function BillEdit({ d, act, bill, onDone }) {
       </select>
       <button type="button" className="ghost" onClick={() => { const it = d.items.find(i => i.id === addId); if (!it) return; const ex = lines.findIndex(c => c.itemId === it.id); if (ex >= 0) setLine(ex, { qty: (+lines[ex].qty || 0) + 1 }); else setLines([...lines, { itemId: it.id, name: it.name, price: it.price, qty: 1 }]); setAddId(''); }}>Add</button>
     </div>
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10, marginTop: 10 }}>
+    <div className="twoCol" style={{ marginTop: 10 }}>
       <div><label>🏷️ Discount (Rs)</label><input type="number" min="0" value={discount} onChange={e => setDiscount(e.target.value)} /></div>
       <div><label>Audit note (kyun edit kiya?)</label><input value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. 10 min free diye / galat item lag gaya" /></div>
     </div>
