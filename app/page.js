@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Shell, Stat, fmt, rs, BillBox, clock, useNow } from './shell';
+import { Shell, Stat, fmt, rs, BillBox, clock, useNow, CanteenQuickAdd, RunningControls, statusBadge } from './shell';
 
 export default function Home() {
   const [d, setD] = useState(undefined);
@@ -39,9 +39,9 @@ export default function Home() {
     <h2 style={{ marginTop: 30 }}>Tables — live</h2>
     <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(240px,1fr))' }}>
       {d.tables.map(t => <div key={t.id} className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}><b>{t.name}</b><span className={'badge' + (t.session ? ' live' : '')}>{t.session ? '● LIVE' : t.pendingBill ? '🧾 Bill pending' : 'Free'}</span></div>
-        {t.session ? <><div className="big" style={{ marginTop: 10 }}>{clock(t.session.startedAt, now)}</div><div className="muted">{t.session.player} · {rs(t.session.amount)}{t.session.canteen.length ? ` + canteen ${rs(t.session.canteen.reduce((a,c)=>a+c.price*c.qty,0))}` : ''}</div>
-          <button style={{ width: '100%', marginTop: 12 }} onClick={() => act({ action: 'endBill', sessionId: t.session.id })}>⏹ End / Make Bill</button></>
+        <div style={{ display: 'flex', justifyContent: 'space-between' }}><b>{t.name}</b><span className={'badge' + (t.session ? (t.session.paused ? ' paused' : ' live') : '')}>{statusBadge(t)}</span></div>
+        {t.session ? <><div className="big" style={{ marginTop: 10 }}>{clock(t.session, now)}</div><div className="muted">{t.session.player} · {rs(t.session.amount)}{t.session.canteen.length ? ` + canteen ${rs(t.session.canteen.reduce((a,c)=>a+c.price*c.qty,0))}` : ''}</div>
+          <CanteenQuickAdd d={d} act={act} session={t.session} /><RunningControls d={d} act={act} t={t} /></>
           : t.pendingBill ? <BillBox d={d} act={act} bill={t.pendingBill} />
           : <><p className="muted">Rs {t.ratePerHour || d.club.ratePerHour}/hour · QR ready</p>
             <button className="ghost" style={{ width: '100%' }} onClick={() => act({ action: 'start', tableId: t.id, player: 'Player' })}>▶ Start game</button></>}

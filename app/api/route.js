@@ -69,7 +69,7 @@ export async function POST(req) {
     if (!club) return json({ error: 'Club not found' }, 404);
     if (state.sessions.some(s => s.clubId === club.id && s.tableId === d.tableId && !s.endedAt)) return json({ error: 'Table already running' }, 400);
     if (state.bills.some(b => b.clubId === club.id && b.tableId === d.tableId && b.status === 'pending')) return json({ error: 'Pehle pichla bill settle karo (cash ya khata)' }, 400);
-    state.sessions.push({ id: id(), clubId: club.id, tableId: d.tableId, player: d.player || 'Player', startedAt: Date.now(), endedAt: null, canteen: [] });
+    state.sessions.push({ id: id(), clubId: club.id, tableId: d.tableId, player: d.player || 'Player', startedAt: Date.now(), endedAt: null, pausedAt: null, pausedTotalMs: 0, canteen: [] });
     await persist();
     return json(clubView(state, club));
   }
@@ -81,16 +81,36 @@ export async function POST(req) {
     const s = state.sessions.find(x => x.id === d.sessionId && x.clubId === club.id && !x.endedAt);
     const item = state.items.find(i => i.id === d.itemId && i.clubId === club.id);
     if (!s || !item) return json({ error: 'Not found' }, 404);
+    const qty = Math.min(20, Math.max(1, parseInt(d.qty) || 1));
     const line = s.canteen.find(c => c.itemId === item.id);
-    if (line) line.qty++; else s.canteen.push({ itemId: item.id, name: item.name, price: item.price, qty: 1 });
+    if (line) line.qty += qty; else s.canteen.push({ itemId: item.id, name: item.name, price: item.price, qty });
+  }
+  if (d.action === 'pause' || d.action === 'resume') {
+    const s = state.sessions.find(x => x.id === d.sessionId && x.clubId === club.id && !x.endedAt);
+    if (!s) return json({ error: 'Session not found' }, 404);
+    if (d.action === 'pause') { if (!s.pausedAt) s.pausedAt = Date.now(); }
+    else if (s.pausedAt) { s.pausedTotalMs = (s.pausedTotalMs || 0) + (Date.now() - s.pausedAt); s.pausedAt = null; }
+    await persist(); return json(clubView(state, club));
+  }
+  if (d.action === 'undoBill') { // accidental End: delete pending bill, game runs again, bill-gap excluded
+    const bill = state.bills.find(b => b.id === d.billId && b.clubId === club.id);
+    if (!bill) return json({ error: 'Bill not found' }, 404);
+    if (bill.status !== 'pending') return json({ error: 'Settled bill undo nahi ho sakta' }, 400);
+    const s = state.sessions.find(x => x.billId === bill.id && x.clubId === club.id);
+    if (!s) return json({ error: 'Session not found' }, 404);
+    const eff = bill.effectiveMs ?? Math.max(0, bill.endedAt - s.startedAt - (s.pausedTotalMs || 0));
+    s.startedAt = Date.now() - eff; s.endedAt = null; s.pausedAt = null; s.pausedTotalMs = 0; delete s.billId;
+    state.bills = state.bills.filter(b => b.id !== bill.id);
+    await persist(); return json(clubView(state, club));
   }
   const makeBill = (s) => {
     s.endedAt = Date.now();
-    const mins = Math.max(1, Math.round((s.endedAt - s.startedAt) / 60000));
+    const effectiveMs = Math.max(0, (s.pausedAt || s.endedAt) - s.startedAt - (s.pausedTotalMs || 0));
+    const mins = Math.max(1, Math.round(effectiveMs / 60000));
     const tbl = club.tables.find(t => t.id === s.tableId);
     const tableAmount = Math.round((mins / 60) * (tbl?.ratePerHour || club.ratePerHour));
     const canteenTotal = s.canteen.reduce((a, c) => a + c.price * c.qty, 0);
-    const bill = { id: id(), clubId: club.id, tableId: s.tableId, table: tbl?.name, player: s.player, startedAt: s.startedAt, minutes: mins, tableAmount, canteen: s.canteen, canteenTotal, total: tableAmount + canteenTotal, endedAt: s.endedAt, status: 'pending', paid: false, memberId: null, memberName: null, payMethod: null, settledAt: null };
+    const bill = { id: id(), clubId: club.id, tableId: s.tableId, table: tbl?.name, player: s.player, startedAt: s.startedAt, minutes: mins, effectiveMs, pausedTotalMs: s.pausedTotalMs || 0, tableAmount, canteen: s.canteen, canteenTotal, total: tableAmount + canteenTotal, endedAt: s.endedAt, status: 'pending', paid: false, memberId: null, memberName: null, payMethod: null, settledAt: null };
     s.billId = bill.id;
     state.bills.push(bill);
     return bill;

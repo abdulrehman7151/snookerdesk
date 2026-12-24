@@ -29,12 +29,12 @@ export default function TablePage({ params }) {
       <h1 style={{ margin: '6px 0' }}>{d.club.shopName}</h1>
       <p className="muted">{t.name} · Rs {t.ratePerHour || d.club.ratePerHour}/hour</p>
       {t.session ? <>
-        <span className="badge live">● GAME LIVE</span>
-        <div className="big" style={{ margin: '14px 0' }}>{clock(t.session.startedAt, now)}</div>
+        <span className={'badge ' + (t.session.paused ? 'paused' : 'live')}>{t.session.paused ? '⏸ GAME PAUSED' : '● GAME LIVE'}</span>
+        <div className="big" style={{ margin: '14px 0' }}>{clock(t.session, now)}</div>
         <p>Ab tak table bill: <b>{rs(t.session.amount)}</b>
           {t.session.canteen.length > 0 && <><br />Canteen: <b>{rs(t.session.canteen.reduce((a, c) => a + c.price * c.qty, 0))}</b>
           <br /><span className="muted">{t.session.canteen.map(c => `${c.name} ×${c.qty}`).join(', ')}</span></>}</p>
-        <p className="muted">Game khatam ho to owner ko batao — woh clock band karega aur bill yahin live aa jayega.</p>
+        {t.session.paused && <p><b>⏸ Timer paused hai</b> — paused time ka bill nahi banta.</p>}<p className="muted">Game khatam ho to owner ko batao — woh clock band karega aur bill yahin live aa jayega.</p>
       </> : bill ? <>
         <span className="badge" style={bill.status === 'pending' ? { background: '#fee2e2', color: '#b91c1c' } : {}}>
           {bill.status === 'pending' ? '🧾 BILL — payment pending' : bill.status === 'khata' ? '📒 Khate mein daal diya gaya' : '✅ Bill paid — shukriya!'}
