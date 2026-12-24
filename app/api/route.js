@@ -12,7 +12,7 @@ function makeClub(state, d) {
   const club = {
     id: id(), slug: d.shopName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + id().slice(0, 4),
     ownerName: d.ownerName, phone: d.phone, email: d.email.toLowerCase(), password: hash(d.password),
-    shopName: d.shopName, city: d.city, address: d.address || '', ratePerHour: 300,
+    shopName: d.shopName, city: d.city, address: d.address || '', ratePerHour: 300, payBank:'', payAccountTitle:'', payAccountNumber:'', payNote:'',
     tables: Array.from({ length: 4 }, (_, i) => ({ id: 't' + (i + 1), name: 'Table ' + (i + 1), ratePerHour: 300 })),
     createdAt: Date.now(),
   };
@@ -68,6 +68,7 @@ export async function POST(req) {
     const club = d.slug ? state.clubs.find(c => c.slug === d.slug) : await authClub(state);
     if (!club) return json({ error: 'Club not found' }, 404);
     if (state.sessions.some(s => s.clubId === club.id && s.tableId === d.tableId && !s.endedAt)) return json({ error: 'Table already running' }, 400);
+    if (state.bills.some(b => b.clubId === club.id && b.tableId === d.tableId && b.status === 'pending')) return json({ error: 'Pehle pichla bill settle karo (cash ya khata)' }, 400);
     state.sessions.push({ id: id(), clubId: club.id, tableId: d.tableId, player: d.player || 'Player', startedAt: Date.now(), endedAt: null, canteen: [] });
     await persist();
     return json(clubView(state, club));
@@ -83,21 +84,47 @@ export async function POST(req) {
     const line = s.canteen.find(c => c.itemId === item.id);
     if (line) line.qty++; else s.canteen.push({ itemId: item.id, name: item.name, price: item.price, qty: 1 });
   }
-  if (d.action === 'end') { // end game -> bill, pay cash or khata
-    const s = state.sessions.find(x => x.id === d.sessionId && x.clubId === club.id && !x.endedAt);
-    if (!s) return json({ error: 'Session not found' }, 404);
+  const makeBill = (s) => {
     s.endedAt = Date.now();
     const mins = Math.max(1, Math.round((s.endedAt - s.startedAt) / 60000));
-    const tbl = club.tables.find(t => t.id === s.tableId); const tableAmount = Math.round((mins / 60) * (tbl?.ratePerHour || club.ratePerHour));
+    const tbl = club.tables.find(t => t.id === s.tableId);
+    const tableAmount = Math.round((mins / 60) * (tbl?.ratePerHour || club.ratePerHour));
     const canteenTotal = s.canteen.reduce((a, c) => a + c.price * c.qty, 0);
-    const bill = { id: id(), clubId: club.id, table: club.tables.find(t => t.id === s.tableId)?.name, player: s.player, minutes: mins, tableAmount, canteen: s.canteen, canteenTotal, total: tableAmount + canteenTotal, endedAt: s.endedAt, paid: d.pay !== 'khata', memberId: d.memberId || null };
+    const bill = { id: id(), clubId: club.id, tableId: s.tableId, table: tbl?.name, player: s.player, startedAt: s.startedAt, minutes: mins, tableAmount, canteen: s.canteen, canteenTotal, total: tableAmount + canteenTotal, endedAt: s.endedAt, status: 'pending', paid: false, memberId: null, memberName: null, payMethod: null, settledAt: null };
+    s.billId = bill.id;
     state.bills.push(bill);
-    if (d.pay === 'khata' && d.memberId) { const m = state.members.find(m => m.id === d.memberId && m.clubId === club.id); if (m) m.balance += bill.total; }
+    return bill;
+  };
+  const settle = (bill, d) => {
+    if (bill.status !== 'pending') return 'Bill pehle hi settle ho chuka hai';
+    if (d.pay === 'khata') {
+      let m = d.memberId ? state.members.find(m => m.id === d.memberId && m.clubId === club.id) : null;
+      if (!m && d.newMemberName?.trim()) { m = { id: id(), clubId: club.id, name: d.newMemberName.trim(), phone: d.newMemberPhone || '', balance: 0 }; state.members.push(m); }
+      if (!m) return 'Khata ke liye member choose karo ya naya member banao';
+      m.balance += bill.total; bill.memberId = m.id; bill.memberName = m.name; bill.status = 'khata'; bill.paid = false; bill.payMethod = 'khata';
+    } else { bill.status = 'paid'; bill.paid = true; bill.payMethod = 'cash'; }
+    bill.settledAt = Date.now();
+    return null;
+  };
+  if (d.action === 'endBill' || d.action === 'end') { // admin stops clock -> pending bill, player page shows same bill live
+    const s = state.sessions.find(x => x.id === d.sessionId && x.clubId === club.id && !x.endedAt);
+    if (!s) return json({ error: 'Session not found' }, 404);
+    const bill = makeBill(s);
+    if (d.action === 'end' && d.pay) { const e = settle(bill, d); if (e) return json({ error: e }, 400); }
+    await persist();
+    return json({ ...clubView(state, club), lastBillId: bill.id });
+  }
+  if (d.action === 'settleBill') { // Cash received / Khate mein daal do -> table free
+    const bill = state.bills.find(b => b.id === d.billId && b.clubId === club.id);
+    if (!bill) return json({ error: 'Bill not found' }, 404);
+    const e = settle(bill, d); if (e) return json({ error: e }, 400);
+    await persist();
+    return json({ ...clubView(state, club), lastBillId: bill.id });
   }
   if (d.action === 'addMember') state.members.push({ id: id(), clubId: club.id, name: d.name, phone: d.phone || '', balance: 0 });
   if (d.action === 'payKhata') { const m = state.members.find(m => m.id === d.memberId && m.clubId === club.id); if (m) m.balance = Math.max(0, m.balance - (+d.amount || 0)); }
   if (d.action === 'addItem') state.items.push({ id: id(), clubId: club.id, name: d.name, price: +d.price || 0 });
-  if (d.action === 'updateSettings') { ['ownerName','phone','shopName','city','address'].forEach(k=>{ if(d[k]!==undefined) club[k]=d[k]; }); if(d.ratePerHour) club.ratePerHour=+d.ratePerHour; }
+  if (d.action === 'updateSettings') { ['ownerName','phone','shopName','city','address','payBank','payAccountTitle','payAccountNumber','payNote'].forEach(k=>{ if(d[k]!==undefined) club[k]=d[k]; }); if(d.ratePerHour) club.ratePerHour=+d.ratePerHour; }
   if (d.action === 'addTable') club.tables.push({ id: 't' + id().slice(0, 4), name: d.name || ('Table ' + (club.tables.length + 1)), ratePerHour: +d.ratePerHour || club.ratePerHour });
   if (d.action === 'editTable') { const t=club.tables.find(t=>t.id===d.tableId); if(t){ if(d.name) t.name=d.name; if(d.ratePerHour) t.ratePerHour=+d.ratePerHour; } }
   if (d.action === 'deleteTable') { if(state.sessions.some(s=>s.clubId===club.id&&s.tableId===d.tableId&&!s.endedAt)) return json({error:'Table live hai, pehle game end karo'},400); club.tables=club.tables.filter(t=>t.id!==d.tableId); }

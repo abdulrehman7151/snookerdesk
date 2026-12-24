@@ -1,10 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Shell, Stat, fmt, rs } from './shell';
+import { Shell, Stat, fmt, rs, BillBox, clock, useNow } from './shell';
 
 export default function Home() {
   const [d, setD] = useState(undefined);
-  useEffect(() => { fetch('/api').then(async r => setD(r.ok ? await r.json() : null)); }, []);
+  const now = useNow();
+  const load = async () => { const r = await fetch('/api'); setD(r.ok ? await r.json() : null); };
+  const act = async (body) => { const r = await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json(); if (r.ok) setD(j); else alert(j.error || 'Error'); return r.ok; };
+  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, []);
   if (d === undefined) return <div className="wrap">Loading…</div>;
   if (!d) return <div className="wrap">
     <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -35,15 +38,19 @@ export default function Home() {
     </div>
     <h2 style={{ marginTop: 30 }}>Tables — live</h2>
     <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(240px,1fr))' }}>
-      {d.tables.map(t => <a key={t.id} href={`/tables/${t.id}`} className="card" style={{ color: 'inherit' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}><b>{t.name}</b><span className={'badge' + (t.session ? ' live' : '')}>{t.session ? '● LIVE' : 'Free'}</span></div>
-        {t.session ? <><div className="big" style={{ marginTop: 10 }}>{fmt(t.session.elapsedMin)}</div><div className="muted">{t.session.player} · {rs(t.session.amount)}</div></>
-          : <p className="muted">Rs {t.ratePerHour || d.club.ratePerHour}/hour · QR ready</p>}
-      </a>)}
+      {d.tables.map(t => <div key={t.id} className="card">
+        <div style={{ display: 'flex', justifyContent: 'space-between' }}><b>{t.name}</b><span className={'badge' + (t.session ? ' live' : '')}>{t.session ? '● LIVE' : t.pendingBill ? '🧾 Bill pending' : 'Free'}</span></div>
+        {t.session ? <><div className="big" style={{ marginTop: 10 }}>{clock(t.session.startedAt, now)}</div><div className="muted">{t.session.player} · {rs(t.session.amount)}{t.session.canteen.length ? ` + canteen ${rs(t.session.canteen.reduce((a,c)=>a+c.price*c.qty,0))}` : ''}</div>
+          <button style={{ width: '100%', marginTop: 12 }} onClick={() => act({ action: 'endBill', sessionId: t.session.id })}>⏹ End / Make Bill</button></>
+          : t.pendingBill ? <BillBox d={d} act={act} bill={t.pendingBill} />
+          : <><p className="muted">Rs {t.ratePerHour || d.club.ratePerHour}/hour · QR ready</p>
+            <button className="ghost" style={{ width: '100%' }} onClick={() => act({ action: 'start', tableId: t.id, player: 'Player' })}>▶ Start game</button></>}
+        <a href={`/tables/${t.id}`} style={{ display: 'inline-block', marginTop: 10, fontSize: 13 }}>Table page / QR →</a>
+      </div>)}
     </div>
     <h2 style={{ marginTop: 30 }}>Recent bills</h2>
     <div className="card"><table><tbody>
-      {d.bills.slice(0, 5).map(b => <tr key={b.id}><td>{b.table} · {b.player}</td><td className="muted">{b.minutes} min</td><td><b>{rs(b.total)}</b></td><td><span className="badge">{b.paid ? 'Paid' : 'Khata'}</span></td></tr>)}
+      {d.bills.slice(0, 5).map(b => <tr key={b.id}><td>{b.table} · {b.player}</td><td className="muted">{b.minutes} min</td><td><b>{rs(b.total)}</b></td><td><span className="badge">{b.status === 'pending' ? 'Pending' : b.status === 'khata' ? 'Khata' : 'Paid'}</span></td></tr>)}
       {!d.bills.length && <tr><td className="muted">Abhi koi bill nahi — pehla game start karo.</td></tr>}
     </tbody></table></div>
   </Shell>;

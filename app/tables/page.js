@@ -1,9 +1,10 @@
 'use client';
 import { useState } from 'react';
-import { Shell, useClub, fmt, rs } from '../shell';
+import { Shell, useClub, fmt, rs, BillBox, clock, useNow } from '../shell';
 export default function Tables() {
   const { d, act } = useClub();
   const [f, setF] = useState({ name: '', ratePerHour: '' });
+  const now = useNow();
   return <Shell d={d} title="🎱 Tables">
     <div className="card" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0 }}>Add table</h3>
@@ -15,13 +16,14 @@ export default function Tables() {
     </div>
     <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(250px,1fr))' }}>
       {d?.tables.map(t => <div className="card" key={t.id}>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}><b>{t.name}</b><span className={'badge' + (t.session ? ' live' : '')}>{t.session ? '● LIVE' : 'Free'}</span></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between' }}><b>{t.name}</b><span className={'badge' + (t.session ? ' live' : '')}>{t.session ? '● LIVE' : t.pendingBill ? '🧾 Bill pending' : 'Free'}</span></div>
         <p className="muted">Rs {t.ratePerHour || d.club.ratePerHour}/hour</p>
-        {t.session && <><div className="big">{fmt(t.session.elapsedMin)}</div><p>{t.session.player} · <b>{rs(t.session.amount)}</b></p></>}
+        {t.session && <><div className="big">{clock(t.session.startedAt, now)}</div><p>{t.session.player} · <b>{rs(t.session.amount)}</b>{t.session.canteen.length ? ` + canteen ${rs(t.session.canteen.reduce((a,c)=>a+c.price*c.qty,0))}` : ''}</p><button style={{ width: '100%' }} onClick={() => act({ action: 'endBill', sessionId: t.session.id })}>⏹ End / Make Bill</button></>}
+        {t.pendingBill && <BillBox d={d} act={act} bill={t.pendingBill} />}
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-          <a href={`/tables/${t.id}`}><button className="small">Open / QR</button></a>
-          {!t.session && <button className="ghost small" onClick={() => act({ action: 'start', tableId: t.id, player: 'Player' })}>▶ Start</button>}
-          <button className="danger small" onClick={() => confirm(t.name + ' delete?') && act({ action: 'deleteTable', tableId: t.id })}>Delete</button>
+          <a href={`/tables/${t.id}`}><button className="ghost small">Open / QR</button></a>
+          {!t.session && !t.pendingBill && <button className="small" onClick={() => act({ action: 'start', tableId: t.id, player: 'Player' })}>▶ Start</button>}
+          {!t.session && !t.pendingBill && <button className="danger small" onClick={() => confirm(t.name + ' delete?') && act({ action: 'deleteTable', tableId: t.id })}>Delete</button>}
         </div>
       </div>)}
     </div>
