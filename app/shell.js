@@ -60,8 +60,69 @@ export function BillBreakdown({ bill }) {
   return <table><tbody>
     <tr><td>🎱 {bill.table} · {bill.minutes} min</td><td style={{ textAlign: 'right' }}>{rs(bill.tableAmount)}</td></tr>
     {(bill.canteen || []).map((c, i) => <tr key={i}><td>🍵 {c.name} ×{c.qty}</td><td style={{ textAlign: 'right' }}>{rs(c.price * c.qty)}</td></tr>)}
-    <tr><td><b>Total bill</b></td><td style={{ textAlign: 'right' }}><b style={{ fontSize: 20 }}>{rs(bill.total)}</b></td></tr>
+    {bill.discount > 0 && <tr><td>🏷️ Discount</td><td style={{ textAlign: 'right', color: '#15803d' }}>−{rs(bill.discount)}</td></tr>}
+    <tr><td><b>Total bill</b>{bill.editedAt ? <span className="badge grey" style={{ marginLeft: 8 }}>✏️ Edited</span> : null}</td><td style={{ textAlign: 'right' }}><b style={{ fontSize: 20 }}>{rs(bill.total)}</b></td></tr>
   </tbody></table>;
+}
+
+// Admin bill editor: pending bill (player sees update live) + settled bill (audit note, khata balance adjusts).
+export function BillEdit({ d, act, bill, onDone }) {
+  const rate = bill.ratePerHour || d.club.ratePerHour || 300;
+  const [minutes, setMinutes] = useState(bill.minutes);
+  const [tableAmount, setTableAmount] = useState(bill.tableAmount);
+  const [lines, setLines] = useState((bill.canteen || []).map(c => ({ ...c })));
+  const [discount, setDiscount] = useState(bill.discount || 0);
+  const [note, setNote] = useState('');
+  const [addId, setAddId] = useState('');
+  const canteenTotal = lines.reduce((a, c) => a + (+c.price || 0) * (+c.qty || 0), 0);
+  const total = Math.max(0, (+tableAmount || 0) + canteenTotal - (+discount || 0));
+  const setLine = (i, patch) => setLines(lines.map((c, j) => j === i ? { ...c, ...patch } : c));
+  const save = async () => {
+    if ((+discount || 0) > (+tableAmount || 0) + canteenTotal) return alert('Discount total se zyada nahi ho sakta');
+    const ok = await act({ action: 'editBill', billId: bill.id, minutes: +minutes || 0, tableAmount: +tableAmount || 0, discount: +discount || 0, note, canteen: lines.filter(c => (+c.qty || 0) > 0) });
+    if (ok && onDone) onDone();
+  };
+  return <div style={{ border: '1px dashed #16a34a', borderRadius: 12, padding: 14, marginTop: 12, background: '#fff' }}>
+    <b>✏️ Bill edit karo</b>
+    <span className="muted" style={{ fontSize: 13 }}> — {bill.status === 'pending' ? 'player ko updated bill live dikhega.' : bill.status === 'khata' ? 'khata balance bhi naye total ke hisaab se adjust ho jayega.' : 'paid bill ka record update ho jayega.'}</span>
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10 }}>
+      <div><label>Table time (minutes)</label>
+        <input type="number" min="0" value={minutes} onChange={e => { setMinutes(e.target.value); setTableAmount(Math.round(((+e.target.value || 0) / 60) * rate)); }} /></div>
+      <div><label>Table amount (Rs) · rate {rs(rate)}/hr</label>
+        <input type="number" min="0" value={tableAmount} onChange={e => setTableAmount(e.target.value)} /></div>
+    </div>
+    <label>🍵 Canteen items</label>
+    {lines.map((c, i) => <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
+      <span style={{ flex: 2, fontSize: 14 }}>{c.name}</span>
+      <input type="number" min="0" value={c.price} title="Price" style={{ flex: 1, margin: 0 }} onChange={e => setLine(i, { price: +e.target.value || 0 })} />
+      <button type="button" className="ghost small" onClick={() => setLine(i, { qty: Math.max(0, (+c.qty || 0) - 1) })}>−</button>
+      <b style={{ minWidth: 22, textAlign: 'center' }}>{c.qty}</b>
+      <button type="button" className="ghost small" onClick={() => setLine(i, { qty: Math.min(99, (+c.qty || 0) + 1) })}>+</button>
+      <span style={{ minWidth: 74, textAlign: 'right', fontSize: 14 }}>{rs((+c.price || 0) * (+c.qty || 0))}</span>
+      <button type="button" className="danger small" title="Remove" onClick={() => setLines(lines.filter((_, j) => j !== i))}>✕</button>
+    </div>)}
+    {!lines.length && <p className="muted" style={{ fontSize: 13, margin: '4px 0 8px' }}>Koi canteen item nahi.</p>}
+    <div style={{ display: 'flex', gap: 6 }}>
+      <select value={addId} onChange={e => setAddId(e.target.value)} style={{ margin: 0 }}>
+        <option value="">+ Canteen item add karo…</option>
+        {d.items.map(i => <option key={i.id} value={i.id}>{i.name} · {rs(i.price)}</option>)}
+      </select>
+      <button type="button" className="ghost" onClick={() => { const it = d.items.find(i => i.id === addId); if (!it) return; const ex = lines.findIndex(c => c.itemId === it.id); if (ex >= 0) setLine(ex, { qty: (+lines[ex].qty || 0) + 1 }); else setLines([...lines, { itemId: it.id, name: it.name, price: it.price, qty: 1 }]); setAddId(''); }}>Add</button>
+    </div>
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10, marginTop: 10 }}>
+      <div><label>🏷️ Discount (Rs)</label><input type="number" min="0" value={discount} onChange={e => setDiscount(e.target.value)} /></div>
+      <div><label>Audit note (kyun edit kiya?)</label><input value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. 10 min free diye / galat item lag gaya" /></div>
+    </div>
+    <p style={{ margin: '4px 0 10px' }}>Table {rs(+tableAmount || 0)} + Canteen {rs(canteenTotal)}{(+discount || 0) > 0 ? ` − Discount ${rs(+discount)}` : ''} = <b style={{ fontSize: 18 }}>{rs(total)}</b>
+      {total !== bill.total && <span className="muted"> (pehle {rs(bill.total)})</span>}</p>
+    <div style={{ display: 'flex', gap: 8 }}>
+      <button style={{ flex: 2 }} onClick={save}>💾 Save edited bill · {rs(total)}</button>
+      {onDone && <button className="ghost" style={{ flex: 1 }} onClick={onDone}>Cancel</button>}
+    </div>
+    {bill.edits?.length > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>
+      {bill.edits.slice().reverse().map((e, i) => <div key={i}>✏️ {new Date(e.at).toLocaleString()} · {rs(e.before.total)} → {rs(e.after.total)}{e.note ? ` · “${e.note}”` : ''}</div>)}
+    </div>}
+  </div>;
 }
 
 // Admin settlement box: shown wherever a pending bill exists.
@@ -70,6 +131,7 @@ export function BillBox({ d, act, bill }) {
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [showKhata, setShowKhata] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
   if (!bill) return null;
   return <div style={{ border: '2px solid #16a34a', borderRadius: 14, padding: 14, marginTop: 12, background: '#fbfffc' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between' }}><b>🧾 Bill ban gaya</b><span className="badge live">Payment pending</span></div>
@@ -80,7 +142,11 @@ export function BillBox({ d, act, bill }) {
       <button style={{ flex: 1 }} onClick={() => act({ action: 'settleBill', billId: bill.id, pay: 'cash' })}>✅ Cash received</button>
       <button className="ghost" style={{ flex: 1 }} onClick={() => setShowKhata(!showKhata)}>📒 Khate mein daal do</button>
     </div>
-    <button className="ghost" style={{ width: '100%', marginTop: 8 }} onClick={() => confirm('Bill galti se ban gaya? Game dobara running ho jayega, bill delete ho jayega.') && act({ action: 'undoBill', billId: bill.id })}>↩ Undo bill — Resume game</button>
+    <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+      <button className="ghost" style={{ flex: 1 }} onClick={() => setShowEdit(!showEdit)}>✏️ Edit bill</button>
+      <button className="ghost" style={{ flex: 1 }} onClick={() => confirm('Bill galti se ban gaya? Game dobara running ho jayega, bill delete ho jayega.') && act({ action: 'undoBill', billId: bill.id })}>↩ Undo — Resume game</button>
+    </div>
+    {showEdit && <BillEdit d={d} act={act} bill={bill} onDone={() => setShowEdit(false)} />}
     {showKhata && <div style={{ marginTop: 12 }}>
       <label>Member choose karo</label>
       <select value={memberId} onChange={e => setMemberId(e.target.value)}>

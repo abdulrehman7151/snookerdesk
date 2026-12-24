@@ -110,7 +110,7 @@ export async function POST(req) {
     const tbl = club.tables.find(t => t.id === s.tableId);
     const tableAmount = Math.round((mins / 60) * (tbl?.ratePerHour || club.ratePerHour));
     const canteenTotal = s.canteen.reduce((a, c) => a + c.price * c.qty, 0);
-    const bill = { id: id(), clubId: club.id, tableId: s.tableId, table: tbl?.name, player: s.player, startedAt: s.startedAt, minutes: mins, effectiveMs, pausedTotalMs: s.pausedTotalMs || 0, tableAmount, canteen: s.canteen, canteenTotal, total: tableAmount + canteenTotal, endedAt: s.endedAt, status: 'pending', paid: false, memberId: null, memberName: null, payMethod: null, settledAt: null };
+    const bill = { id: id(), clubId: club.id, tableId: s.tableId, table: tbl?.name, player: s.player, startedAt: s.startedAt, minutes: mins, effectiveMs, pausedTotalMs: s.pausedTotalMs || 0, tableAmount, ratePerHour: tbl?.ratePerHour || club.ratePerHour, canteen: s.canteen, canteenTotal, discount: 0, edits: [], total: tableAmount + canteenTotal, endedAt: s.endedAt, status: 'pending', paid: false, memberId: null, memberName: null, payMethod: null, settledAt: null };
     s.billId = bill.id;
     state.bills.push(bill);
     return bill;
@@ -131,6 +131,37 @@ export async function POST(req) {
     if (!s) return json({ error: 'Session not found' }, 404);
     const bill = makeBill(s);
     if (d.action === 'end' && d.pay) { const e = settle(bill, d); if (e) return json({ error: e }, 400); }
+    await persist();
+    return json({ ...clubView(state, club), lastBillId: bill.id });
+  }
+
+  if (d.action === 'editBill') { // admin edits pending OR settled bill; player sees pending update live via polling
+    const bill = state.bills.find(b => b.id === d.billId && b.clubId === club.id);
+    if (!bill) return json({ error: 'Bill not found' }, 404);
+    const num = (v, max) => { const n = Math.round(+v); return Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : null; };
+    const minutes = num(d.minutes, 100000), tableAmount = num(d.tableAmount, 10000000), discount = num(d.discount ?? bill.discount ?? 0, 10000000);
+    if (minutes === null || tableAmount === null || discount === null) return json({ error: 'Minutes, table amount aur discount sahi number likho' }, 400);
+    if (!Array.isArray(d.canteen)) return json({ error: 'Canteen items missing' }, 400);
+    const canteen = [];
+    for (const c of d.canteen.slice(0, 50)) {
+      const qty = num(c.qty, 99), price = num(c.price, 1000000);
+      const name = String(c.name || '').trim().slice(0, 60);
+      if (!name || qty === null || price === null) return json({ error: 'Canteen item ka naam, price aur qty sahi likho' }, 400);
+      if (qty > 0) canteen.push({ itemId: c.itemId || null, name, price, qty });
+    }
+    const canteenTotal = canteen.reduce((a, c) => a + c.price * c.qty, 0);
+    if (discount > tableAmount + canteenTotal) return json({ error: 'Discount total se zyada nahi ho sakta' }, 400);
+    const before = { minutes: bill.minutes, tableAmount: bill.tableAmount, canteenTotal: bill.canteenTotal || 0, discount: bill.discount || 0, total: bill.total };
+    const total = tableAmount + canteenTotal - discount;
+    // settled khata bill: member balance follows the edited total
+    if (bill.status === 'khata' && bill.memberId) {
+      const m = state.members.find(m => m.id === bill.memberId && m.clubId === club.id);
+      if (m) m.balance = Math.max(0, m.balance + (total - bill.total));
+    }
+    bill.minutes = minutes; bill.tableAmount = tableAmount; bill.canteen = canteen;
+    bill.canteenTotal = canteenTotal; bill.discount = discount; bill.total = total;
+    bill.editedAt = Date.now();
+    bill.edits = [...(bill.edits || []), { at: Date.now(), note: String(d.note || '').trim().slice(0, 200), before, after: { minutes, tableAmount, canteenTotal, discount, total } }];
     await persist();
     return json({ ...clubView(state, club), lastBillId: bill.id });
   }
