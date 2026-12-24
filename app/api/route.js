@@ -1,0 +1,104 @@
+import { db, persist, id, hash, verify, sign, unsign, clubView, usingTiDB } from '../../lib/store';
+import { cookies } from 'next/headers';
+import { NextResponse } from 'next/server';
+
+const json = (o, s = 200) => NextResponse.json(o, { status: s });
+async function authClub(state) {
+  const token = (await cookies()).get('club')?.value;
+  const clubId = unsign(token);
+  return state.clubs.find(c => c.id === clubId) || null;
+}
+function makeClub(state, d) {
+  const club = {
+    id: id(), slug: d.shopName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + id().slice(0, 4),
+    ownerName: d.ownerName, phone: d.phone, email: d.email.toLowerCase(), password: hash(d.password),
+    shopName: d.shopName, city: d.city, address: d.address || '', ratePerHour: +d.ratePerHour || 300,
+    tables: Array.from({ length: Math.min(20, Math.max(1, +d.tableCount || 4)) }, (_, i) => ({ id: 't' + (i + 1), name: 'Table ' + (i + 1) })),
+    createdAt: Date.now(),
+  };
+  state.clubs.push(club);
+  [['Chai', 80], ['Cold Drink', 120], ['Biscuits', 60], ['Chips', 100]].forEach(([name, price]) => state.items.push({ id: id(), clubId: club.id, name, price }));
+  return club;
+}
+
+export async function GET(req) {
+  const state = await db();
+  const url = new URL(req.url);
+  const slug = url.searchParams.get('club');
+  if (slug) { // public QR table page
+    const club = state.clubs.find(c => c.slug === slug);
+    if (!club) return json({ error: 'Club not found' }, 404);
+    const view = clubView(state, club);
+    return json({ club: view.club, tables: view.tables, items: view.items });
+  }
+  const club = await authClub(state);
+  if (!club) return json({ error: 'Not logged in', tidb: usingTiDB() }, 401);
+  return json({ ...clubView(state, club), tidb: usingTiDB() });
+}
+
+export async function POST(req) {
+  const state = await db();
+  const d = await req.json();
+  const done = async (o) => { await persist(); return o; };
+
+  if (d.action === 'signup') {
+    if (!d.ownerName || !d.phone || !d.email || !d.password || !d.shopName || !d.city) return json({ error: 'Fill all required fields' }, 400);
+    if (state.clubs.some(c => c.email === d.email.toLowerCase())) return json({ error: 'Email already registered. Login instead.' }, 400);
+    const club = makeClub(state, d);
+    const res = json(clubView(state, club));
+    res.cookies.set('club', sign(club.id), { httpOnly: true, path: '/', maxAge: 2592000 });
+    return done(res);
+  }
+  if (d.action === 'login') {
+    const club = state.clubs.find(c => c.email === (d.email || '').toLowerCase());
+    if (!club || !verify(d.password || '', club.password)) return json({ error: 'Wrong email or password' }, 401);
+    const res = json(clubView(state, club));
+    res.cookies.set('club', sign(club.id), { httpOnly: true, path: '/', maxAge: 2592000 });
+    return res;
+  }
+  if (d.action === 'demo') {
+    let club = state.clubs.find(c => c.email === 'demo@snooker.club');
+    if (!club) club = makeClub(state, { ownerName: 'Demo Owner', phone: '0300-0000000', email: 'demo@snooker.club', password: 'demo1234', shopName: 'Demo Snooker Club', city: 'Pakistan', tableCount: 6, ratePerHour: 300 });
+    const res = json(clubView(state, club));
+    res.cookies.set('club', sign(club.id), { httpOnly: true, path: '/', maxAge: 2592000 });
+    return done(res);
+  }
+  // public: player starts game by scanning QR
+  if (d.action === 'start') {
+    const club = d.slug ? state.clubs.find(c => c.slug === d.slug) : await authClub(state);
+    if (!club) return json({ error: 'Club not found' }, 404);
+    if (state.sessions.some(s => s.clubId === club.id && s.tableId === d.tableId && !s.endedAt)) return json({ error: 'Table already running' }, 400);
+    state.sessions.push({ id: id(), clubId: club.id, tableId: d.tableId, player: d.player || 'Player', startedAt: Date.now(), endedAt: null, canteen: [] });
+    await persist();
+    return json(clubView(state, club));
+  }
+  const club = await authClub(state);
+  if (!club) return json({ error: 'Not logged in' }, 401);
+
+  if (d.action === 'logout') { const r = json({ ok: true }); r.cookies.delete('club'); return r; }
+  if (d.action === 'addCanteen') {
+    const s = state.sessions.find(x => x.id === d.sessionId && x.clubId === club.id && !x.endedAt);
+    const item = state.items.find(i => i.id === d.itemId && i.clubId === club.id);
+    if (!s || !item) return json({ error: 'Not found' }, 404);
+    const line = s.canteen.find(c => c.itemId === item.id);
+    if (line) line.qty++; else s.canteen.push({ itemId: item.id, name: item.name, price: item.price, qty: 1 });
+  }
+  if (d.action === 'end') { // end game -> bill, pay cash or khata
+    const s = state.sessions.find(x => x.id === d.sessionId && x.clubId === club.id && !x.endedAt);
+    if (!s) return json({ error: 'Session not found' }, 404);
+    s.endedAt = Date.now();
+    const mins = Math.max(1, Math.round((s.endedAt - s.startedAt) / 60000));
+    const tableAmount = Math.round((mins / 60) * club.ratePerHour);
+    const canteenTotal = s.canteen.reduce((a, c) => a + c.price * c.qty, 0);
+    const bill = { id: id(), clubId: club.id, table: club.tables.find(t => t.id === s.tableId)?.name, player: s.player, minutes: mins, tableAmount, canteen: s.canteen, canteenTotal, total: tableAmount + canteenTotal, endedAt: s.endedAt, paid: d.pay !== 'khata', memberId: d.memberId || null };
+    state.bills.push(bill);
+    if (d.pay === 'khata' && d.memberId) { const m = state.members.find(m => m.id === d.memberId && m.clubId === club.id); if (m) m.balance += bill.total; }
+  }
+  if (d.action === 'addMember') state.members.push({ id: id(), clubId: club.id, name: d.name, phone: d.phone || '', balance: 0 });
+  if (d.action === 'payKhata') { const m = state.members.find(m => m.id === d.memberId && m.clubId === club.id); if (m) m.balance = Math.max(0, m.balance - (+d.amount || 0)); }
+  if (d.action === 'addItem') state.items.push({ id: id(), clubId: club.id, name: d.name, price: +d.price || 0 });
+  if (d.action === 'addTable') club.tables.push({ id: 't' + id().slice(0, 4), name: 'Table ' + (club.tables.length + 1) });
+  if (d.action === 'rate') club.ratePerHour = +d.ratePerHour || club.ratePerHour;
+  await persist();
+  return json(clubView(state, club));
+}
