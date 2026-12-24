@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Shell, Stat, fmt, rs, BillBox, clock, useNow, CanteenQuickAdd, RunningControls, statusBadge, QrActions } from './shell';
+import { Shell, Stat, rs, useNow, LiveTableCard } from './shell';
 
 export default function Home() {
   const [d, setD] = useState(undefined);
@@ -36,19 +36,13 @@ export default function Home() {
       <Stat label="Last 7 days" value={rs(week)} />
       <Stat label="Khata pending" value={rs(d.stats.khataTotal)} sub={`${d.members.length} members`} />
     </div>
-    <h2 style={{ marginTop: 30 }}>Tables — live</h2>
-    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(240px,1fr))' }}>
-      {d.tables.map(t => <div key={t.id} className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}><b>{t.name}</b><span className={'badge' + (t.session ? (t.session.paused ? ' paused' : ' live') : '')}>{statusBadge(t)}</span></div>
-        {t.session ? <><div className="big" style={{ marginTop: 10 }}>{clock(t.session, now)}</div><div className="muted">{t.session.player} · {rs(t.session.amount)}{t.session.canteen.length ? ` + canteen ${rs(t.session.canteen.reduce((a,c)=>a+c.price*c.qty,0))}` : ''}</div>
-          <CanteenQuickAdd d={d} act={act} session={t.session} /><RunningControls d={d} act={act} t={t} /></>
-          : t.pendingBill ? <BillBox d={d} act={act} bill={t.pendingBill} />
-          : <><p className="muted">Rs {t.ratePerHour || d.club.ratePerHour}/hour · QR ready</p>
-            <button className="ghost" style={{ width: '100%' }} onClick={() => act({ action: 'start', tableId: t.id, player: 'Player' })}>▶ Start game</button></>}
-        <QrActions d={d} t={t} small />
-        <a href={`/tables/${t.id}`} style={{ display: 'inline-block', marginTop: 10, fontSize: 13 }}>Table page / QR →</a>
-      </div>)}
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 30 }}>
+      <h2 style={{ margin: 0 }}>🎱 Live tables</h2><a href="/live">Open Live Tables →</a>
     </div>
+    <div className="liveGrid" style={{ marginTop: 14 }}>
+      {d.tables.map(t => <LiveTableCard key={t.id} d={d} act={act} t={t} now={now} />)}
+    </div>
+    {!d.tables.length && <div className="card"><p className="muted">Abhi koi table nahi. <a href="/tables">Tables Setup</a> mein pehli table add karo.</p></div>}
     <h2 style={{ marginTop: 30 }}>Recent bills</h2>
     <div className="card"><table><tbody>
       {d.bills.slice(0, 5).map(b => <tr key={b.id}><td>{b.table} · {b.player}</td><td className="muted">{b.minutes} min</td><td><b>{rs(b.total)}</b></td><td><span className="badge">{b.status === 'pending' ? 'Pending' : b.status === 'khata' ? 'Khata' : 'Paid'}</span></td></tr>)}

@@ -29,7 +29,7 @@ export default function Settings() {
         <button onClick={async () => { if (await act({ action: 'updateSettings', ...f })) alert('Saved ✅'); }}>Save payment account</button>
         <hr style={{ border: 0, borderTop: '1px solid #edf2ed', margin: '20px 0' }} />
         <h3>Quick setup</h3>
-        <p>1. <a href="/tables">Tables</a> — apni tables aur rates add karo<br />2. Har table ka QR print karke lagao<br />3. <a href="/canteen">Canteen</a> items aur prices set karo<br />4. <a href="/members">Members</a> khata ke liye add karo</p>
+        <p>1. <a href="/tables">Tables Setup</a> — apni tables aur rates add karo<br />2. Har table ka QR print karke lagao<br />3. <a href="/canteen">Canteen</a> items aur prices set karo<br />4. <a href="/members">Members</a> khata ke liye add karo</p>
       </div>
     </div>}
   </Shell>;

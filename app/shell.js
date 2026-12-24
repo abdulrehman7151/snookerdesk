@@ -13,7 +13,7 @@ export function useClub(poll = 5000) {
 export const fmt = m => `${Math.floor(m / 60)}h ${m % 60}m`;
 export const rs = n => 'Rs ' + Number(n || 0).toLocaleString();
 
-const NAV = [['/', '🏠 Overview'], ['/tables', '🎱 Tables'], ['/bills', '🧾 Bills'], ['/canteen', '🍵 Canteen'], ['/members', '📒 Members / Khata'], ['/analytics', '📊 Analytics'], ['/settings', '⚙️ Settings']];
+const NAV = [['/', '🏠 Overview'], ['/live', '🎱 Live Tables'], ['/tables', '🛠 Tables Setup'], ['/bills', '🧾 Bills'], ['/canteen', '🍵 Canteen'], ['/members', '📒 Members / Khata'], ['/analytics', '📊 Analytics'], ['/settings', '⚙️ Settings']];
 export function Shell({ d, title, children }) {
   const path = usePathname();
   if (!d) return <div className="wrap">Loading…</div>;
@@ -165,29 +165,50 @@ export function BillBox({ d, act, bill }) {
   </div>;
 }
 
-export function CanteenQuickAdd({ d, act, session }) {
-  const [qty, setQty] = useState(1);
-  if (!d?.items?.length) return <p className="muted" style={{ fontSize: 13 }}>Canteen items <a href="/canteen">Canteen page</a> se add karo.</p>;
-  return <div style={{ marginTop: 12 }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <b style={{ fontSize: 14 }}>🍵 Add canteen</b>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span className="muted" style={{ fontSize: 13 }}>Qty</span>
-        <button type="button" className="ghost small" onClick={() => setQty(Math.max(1, qty - 1))}>−</button><b>{qty}</b>
-        <button type="button" className="ghost small" onClick={() => setQty(Math.min(20, qty + 1))}>+</button></span>
-    </div>
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-      {d.items.map(i => <button key={i.id} type="button" className="ghost small" onClick={() => act({ action: 'addCanteen', sessionId: session.id, itemId: i.id, qty })}>+ {i.name} {rs(i.price)}{qty > 1 ? ` ×${qty}` : ''}</button>)}
-    </div>
-    {session.canteen?.length > 0 && <p className="muted" style={{ fontSize: 13, margin: '8px 0 0' }}>Is bill mein: {session.canteen.map(c => `${c.name} ×${c.qty}`).join(', ')} = <b>{rs(session.canteen.reduce((a, c) => a + c.price * c.qty, 0))}</b></p>}
-  </div>;
+// Compact canteen add: one button on the live card, items live inside a modal.
+export function CanteenAddButton({ d, act, session }) {
+  const [open, setOpen] = useState(false);
+  const [qtys, setQtys] = useState({});
+  const [busy, setBusy] = useState('');
+  if (!d?.items?.length) return <a href="/canteen"><button type="button" className="ghost">🍵 Canteen setup</button></a>;
+  const add = async (item) => {
+    setBusy(item.id);
+    await act({ action: 'addCanteen', sessionId: session.id, itemId: item.id, qty: qtys[item.id] || 1 });
+    setBusy('');
+  };
+  return <>
+    <button type="button" className="ghost" onClick={() => setOpen(true)}>🍵 + Canteen</button>
+    {open && <div className="modalOverlay" onClick={() => setOpen(false)}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h3 style={{ margin: 0 }}>🍵 Canteen add karo</h3>
+          <button type="button" className="ghost small" onClick={() => setOpen(false)}>✕ Close</button>
+        </div>
+        {session.canteen?.length > 0 && <p className="muted" style={{ fontSize: 13 }}>Abhi bill mein: {session.canteen.map(c => `${c.name} ×${c.qty}`).join(', ')} = <b>{rs(session.canteen.reduce((a, c) => a + c.price * c.qty, 0))}</b></p>}
+        <div style={{ marginTop: 12 }}>
+          {d.items.map(i => { const q = qtys[i.id] || 1; return <div key={i.id} className="canteenRow">
+            <span style={{ flex: 1 }}><b>{i.name}</b><br /><span className="muted" style={{ fontSize: 13 }}>{rs(i.price)}</span></span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button type="button" className="ghost small" onClick={() => setQtys({ ...qtys, [i.id]: Math.max(1, q - 1) })}>−</button>
+              <b style={{ minWidth: 20, textAlign: 'center' }}>{q}</b>
+              <button type="button" className="ghost small" onClick={() => setQtys({ ...qtys, [i.id]: Math.min(20, q + 1) })}>+</button>
+            </span>
+            <button type="button" disabled={busy === i.id} onClick={() => add(i)}>{busy === i.id ? '…' : `Add ${rs(i.price * q)}`}</button>
+          </div>; })}
+        </div>
+        <button type="button" style={{ width: '100%', marginTop: 14 }} onClick={() => setOpen(false)}>Done</button>
+      </div>
+    </div>}
+  </>;
 }
 
-export function RunningControls({ d, act, t, big }) {
+export function RunningControls({ d, act, t, big, extra }) {
   const [confirmEnd, setConfirmEnd] = useState(false);
   const s = t.session; if (!s) return null;
   const canteenTotal = (s.canteen || []).reduce((a, c) => a + c.price * c.qty, 0);
   return <>
-    <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+    <div className="liveActions">
+      {extra}
       {s.paused
         ? <button className="ghost" style={{ flex: 1 }} onClick={() => act({ action: 'resume', sessionId: s.id })}>▶ Resume</button>
         : <button className="ghost" style={{ flex: 1 }} onClick={() => act({ action: 'pause', sessionId: s.id })}>⏸ Pause</button>}
@@ -208,6 +229,31 @@ export function RunningControls({ d, act, t, big }) {
   </>;
 }
 export const statusBadge = t => t.session ? (t.session.paused ? '⏸ PAUSED' : '● LIVE') : t.pendingBill ? '🧾 Bill pending' : 'Free';
+
+
+// Clean live-operations card: timer, player, running total, Pause, End, compact canteen.
+// No QR / rate / setup controls here — those live under /tables (Tables Setup).
+export function LiveTableCard({ d, act, t, now }) {
+  const s = t.session;
+  const canteenTotal = s ? (s.canteen || []).reduce((a, c) => a + c.price * c.qty, 0) : 0;
+  return <div className="card liveCard">
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <b style={{ fontSize: 17 }}>{t.name}</b>
+      <span className={'badge' + (s ? (s.paused ? ' paused' : ' live') : t.pendingBill ? ' paused' : ' grey')}>{statusBadge(t)}</span>
+    </div>
+    {s ? <>
+      <div className="liveTimer">{clock(s, now)}</div>
+      <div className="muted" style={{ fontSize: 14 }}>{s.player} · Table {rs(s.amount)}{canteenTotal ? ` + Canteen ${rs(canteenTotal)}` : ''}</div>
+      <div style={{ fontSize: 20, fontWeight: 900, marginTop: 2 }}>Total {rs(s.amount + canteenTotal)}</div>
+      {s.canteen?.length > 0 && <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>🍵 {s.canteen.map(c => `${c.name} ×${c.qty}`).join(' · ')}</div>}
+      <RunningControls d={d} act={act} t={t} extra={<CanteenAddButton d={d} act={act} session={s} />} />
+    </> : t.pendingBill ? <BillBox d={d} act={act} bill={t.pendingBill} />
+      : <>
+        <p className="muted" style={{ margin: '14px 0' }}>Table free hai — player QR scan kare, ya yahan se start karo.</p>
+        <button style={{ width: '100%' }} onClick={() => act({ action: 'start', tableId: t.id, player: 'Player' })}>▶ Start game</button>
+      </>}
+  </div>;
+}
 
 // Per-table QR: download print-ready PNG poster + print sheet (club + table name on both).
 export function QrActions({ d, t, small }) {
