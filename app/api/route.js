@@ -28,17 +28,18 @@ async function createSession(q, user, req) {
 async function auth(q) {
   const token = (await cookies()).get('club')?.value;
   if (!token || token.length > 200) return null;
-  const rows = await q(`SELECT s.user_id, s.club_id, s.expires_at, u.email, u.name, u.role
-    FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?`, [tokenHash(token)]);
+  const rows = await q(`SELECT s.user_id, s.expires_at, u.email, u.role,
+      c.id, c.slug, c.shop_name, c.owner_name, c.phone, c.city, c.address,
+      c.rate_per_hour, c.pay_bank, c.pay_account_title, c.pay_account_number, c.pay_note, c.is_demo
+    FROM auth_sessions s JOIN users u ON u.id=s.user_id JOIN clubs c ON c.id=s.club_id
+    WHERE s.token_hash=?`, [tokenHash(token)]);
   const s = rows[0];
   if (!s) return null;
   if (Number(s.expires_at) < now()) {
     await q('DELETE FROM auth_sessions WHERE token_hash=?', [tokenHash(token)]);
     return null;
   }
-  const club = await clubRow(q, s.club_id);
-  if (!club) return null;
-  return { userId: s.user_id, email: s.email, role: s.role, club };
+  return { userId: s.user_id, email: s.email, role: s.role, club: s };
 }
 
 async function createClub(q, d, { isDemo = false } = {}) {
